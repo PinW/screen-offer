@@ -19,6 +19,7 @@ const TRAY_ICON_ID: u32 = 1;
 
 pub const WM_APP_SCREEN_OFF: u32 = WM_APP + 100;
 pub const WM_APP_RECONFIGURE: u32 = WM_APP + 101;
+pub const WM_APP_SHOW_MENU: u32 = WM_APP + 102;
 
 pub const MSG_WINDOW_CLASS: &str = "ScreenOfferMsg";
 
@@ -232,7 +233,8 @@ fn set_autostart(enable: bool) {
     }
 }
 
-fn show_context_menu(hwnd: HWND) {
+pub fn show_context_menu() {
+    let hwnd = load_msg_hwnd();
     unsafe {
         let hmenu = CreatePopupMenu().expect("Failed to create popup menu");
 
@@ -277,7 +279,6 @@ fn show_context_menu(hwnd: HWND) {
             None,
         );
 
-        // Standard Windows fix: post WM_NULL so the menu dismisses properly
         let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
 
         let _ = DestroyMenu(hmenu);
@@ -301,7 +302,9 @@ unsafe extern "system" fn wndproc(
                     }
                 }
                 WM_RBUTTONUP => {
-                    show_context_menu(hwnd);
+                    unsafe {
+                        let _ = PostMessageW(Some(hwnd), WM_APP_SHOW_MENU, WPARAM(0), LPARAM(0));
+                    }
                 }
                 _ => {}
             }
@@ -332,6 +335,10 @@ unsafe extern "system" fn wndproc(
                 }
                 _ => {}
             }
+            LRESULT(0)
+        }
+        WM_SYSCOMMAND => {
+            // HWND_BROADCAST sends SC_MONITORPOWER to us too — swallow it
             LRESULT(0)
         }
         _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },

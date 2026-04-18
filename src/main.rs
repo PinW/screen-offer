@@ -9,7 +9,7 @@ use std::io::{self, Write};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Console::{AllocConsole, FreeConsole};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, GetMessageW, SendMessageW, MSG, WM_HOTKEY, WM_SYSCOMMAND,
+    DispatchMessageW, GetMessageW, PostMessageW, MSG, WM_HOTKEY, WM_SYSCOMMAND,
 };
 
 const HOTKEY_SCREEN_OFF: i32 = 1;
@@ -58,6 +58,7 @@ fn main() {
                         _ => {}
                     },
                     tray::WM_APP_SCREEN_OFF => turn_off_screen(),
+                    tray::WM_APP_SHOW_MENU => tray::show_context_menu(),
                     tray::WM_APP_RECONFIGURE => {
                         reconf = true;
                         break;
@@ -91,12 +92,12 @@ fn main() {
 /// Displays wake on any key press or mouse movement.
 fn turn_off_screen() {
     unsafe {
-        // lParam 2 = power off
-        SendMessageW(
-            HWND_BROADCAST,
+        // lParam 2 = power off. Use PostMessageW to avoid blocking the message loop.
+        let _ = PostMessageW(
+            Some(HWND_BROADCAST),
             WM_SYSCOMMAND,
-            Some(WPARAM(SC_MONITORPOWER)),
-            Some(LPARAM(2)),
+            WPARAM(SC_MONITORPOWER),
+            LPARAM(2),
         );
     }
 }
